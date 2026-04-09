@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fiat Transfer Summary Tool</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 780px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 28px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #444;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 18px;
+    }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .upload-grid { grid-template-columns: 1fr; }
+    }
+
+    .upload-item label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 6px;
+    }
+
+    .upload-item .hint {
+      font-size: 11px;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+
+    .drop-zone {
+      border: 2px dashed #d0d5dd;
+      border-radius: 8px;
+      padding: 18px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #4f46e5;
+      background: #f5f3ff;
+    }
+
+    .drop-zone.has-file {
+      border-color: #22c55e;
+      background: #f0fdf4;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-icon {
+      font-size: 22px;
+      margin-bottom: 6px;
+    }
+
+    .drop-label {
+      font-size: 12px;
+      color: #888;
+    }
+
+    .drop-filename {
+      font-size: 12px;
+      font-weight: 600;
+      color: #16a34a;
+      word-break: break-all;
+    }
+
+    .output-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .output-row input[type="text"] {
+      flex: 1;
+      border: 1.5px solid #d0d5dd;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .output-row input[type="text"]:focus {
+      border-color: #4f46e5;
+    }
+
+    .suffix {
+      font-size: 13px;
+      color: #aaa;
+      white-space: nowrap;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 22px;
+      transition: opacity 0.15s, background 0.15s;
+    }
+
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-preview {
+      background: #4f46e5;
+      color: #fff;
+    }
+
+    .btn-preview:hover:not(:disabled) { background: #4338ca; }
+
+    .btn-download {
+      background: #16a34a;
+      color: #fff;
+    }
+
+    .btn-download:hover:not(:disabled) { background: #15803d; }
+
+    /* Status */
+    .status {
+      font-size: 13px;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .status.info  { background: #eff6ff; color: #1d4ed8; display: block; }
+    .status.success { background: #f0fdf4; color: #15803d; display: block; }
+    .status.error { background: #fef2f2; color: #b91c1c; display: block; }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #f8f9fb;
+      color: #555;
+      font-weight: 600;
+      text-align: right;
+      padding: 9px 12px;
+      border-bottom: 1px solid #e5e7eb;
+      white-space: nowrap;
+    }
+
+    thead th:first-child { text-align: left; }
+
+    tbody td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #f1f3f5;
+      text-align: right;
+      color: #333;
+      white-space: nowrap;
+    }
+
+    tbody td:first-child { text-align: left; font-weight: 500; }
+
+    tbody tr:last-child td {
+      font-weight: 700;
+      background: #fafafa;
+      border-top: 2px solid #e5e7eb;
+      border-bottom: none;
+    }
+
+    tbody tr:hover:not(:last-child) td { background: #fafff9; }
+
+    .neg { color: #b91c1c; }
+    .pos { color: #15803d; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Fiat Transfer Summary Tool</h1>
+  <p class="subtitle">上传三张表格，自动匹配州信息并生成每州汇总报表</p>
+
+  <div class="card">
+    <h2>Step 1 — 上传数据文件</h2>
+    <div class="upload-grid">
+      <div class="upload-item">
+        <label>资料部分</label>
+        <div class="hint">MCI季度导数（资料部分）.xlsx</div>
+        <div class="drop-zone" id="zone-profile">
+          <input type="file" id="file-profile" accept=".xlsx,.xls,.csv" />
+          <div class="drop-icon">📋</div>
+          <div class="drop-label" id="label-profile">点击或拖入文件</div>
+        </div>
+      </div>
+      <div class="upload-item">
+        <label>账户部分</label>
+        <div class="hint">MCI季度导数（账户部分）.xlsx</div>
+        <div class="drop-zone" id="zone-account">
+          <input type="file" id="file-account" accept=".xlsx,.xls,.csv" />
+          <div class="drop-icon">🏦</div>
+          <div class="drop-label" id="label-account">点击或拖入文件</div>
+        </div>
+      </div>
+      <div class="upload-item">
+        <label>Fiat Transfer</label>
+        <div class="hint">fiat_cash_transfer .csv / .xlsx</div>
+        <div class="drop-zone" id="zone-transfer">
+          <input type="file" id="file-transfer" accept=".xlsx,.xls,.csv" />
+          <div class="drop-icon">💸</div>
+          <div class="drop-label" id="label-transfer">点击或拖入文件</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:20px">
+      <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:6px">
+        Step 2 — 输出文件名
+      </label>
+      <div class="output-row">
+        <input type="text" id="output-name" placeholder="25q4_90_100_fiat_transfer" value="25q4_90_100_fiat_transfer" />
+        <span class="suffix">.csv</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-preview" id="btn-preview" disabled onclick="runPreview()">预览结果</button>
+      <button class="btn-download" id="btn-download" disabled onclick="runDownload()">下载 CSV</button>
+    </div>
+
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="card" id="result-card" style="display:none">
+    <h2>汇总结果预览</h2>
+    <div class="table-wrap">
+      <table id="result-table">
+        <thead>
+          <tr>
+            <th>State</th>
+            <th>To Crypto Amount</th>
+            <th>To Crypto Count</th>
+            <th>From Crypto Amount</th>
+            <th>From Crypto Count</th>
+          </tr>
+        </thead>
+        <tbody id="result-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const files = { profile: null, account: null, transfer: null };
+
+  function setupZone(zoneId, inputId, labelId, key) {
+    const zone = document.getElementById(zoneId);
+    const input = document.getElementById(inputId);
+    const label = document.getElementById(labelId);
+
+    input.addEventListener("change", () => {
+      if (input.files[0]) setFile(key, input.files[0], zone, label);
+    });
+
+    zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("dragover"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+    zone.addEventListener("drop", e => {
+      e.preventDefault();
+      zone.classList.remove("dragover");
+      const f = e.dataTransfer.files[0];
+      if (f) { input.files = e.dataTransfer.files; setFile(key, f, zone, label); }
+    });
+  }
+
+  function setFile(key, file, zone, label) {
+    files[key] = file;
+    zone.classList.add("has-file");
+    label.innerHTML = `<span class="drop-filename">${file.name}</span>`;
+    checkReady();
+  }
+
+  function checkReady() {
+    const ready = files.profile && files.account && files.transfer;
+    document.getElementById("btn-preview").disabled = !ready;
+    document.getElementById("btn-download").disabled = !ready;
+  }
+
+  function buildFormData() {
+    const fd = new FormData();
+    fd.append("profile", files.profile);
+    fd.append("account", files.account);
+    fd.append("transfer", files.transfer);
+    fd.append("output_name", document.getElementById("output-name").value || "fiat_transfer_summary");
+    return fd;
+  }
+
+  function showStatus(type, msg) {
+    const el = document.getElementById("status");
+    el.className = `status ${type}`;
+    el.textContent = msg;
+  }
+
+  function fmt(val) {
+    const n = parseFloat(val);
+    const s = n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return { text: s, neg: n < 0 };
+  }
+
+  async function runPreview() {
+    showStatus("info", "处理中...");
+    document.getElementById("btn-preview").disabled = true;
+    try {
+      const res = await fetch("/process", { method: "POST", body: buildFormData() });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error);
+
+      showStatus("success", `匹配完成：${data.match_count} / ${data.total_rows} 行成功关联州信息`);
+      renderTable(data.preview);
+    } catch (e) {
+      showStatus("error", "错误：" + e.message);
+    } finally {
+      document.getElementById("btn-preview").disabled = false;
+    }
+  }
+
+  function renderTable(rows) {
+    const tbody = document.getElementById("result-body");
+    tbody.innerHTML = "";
+    rows.forEach(r => {
+      const toAmt = fmt(r.to_crypto_amount);
+      const frAmt = fmt(r.from_crypto_amount);
+      tbody.innerHTML += `
+        <tr>
+          <td>${r.state}</td>
+          <td class="${toAmt.neg ? 'neg' : 'pos'}">${toAmt.text}</td>
+          <td>${r.to_crypto_count.toLocaleString()}</td>
+          <td class="${frAmt.neg ? 'neg' : 'pos'}">${frAmt.text}</td>
+          <td>${r.from_crypto_count.toLocaleString()}</td>
+        </tr>`;
+    });
+    document.getElementById("result-card").style.display = "block";
+    document.getElementById("result-card").scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function runDownload() {
+    showStatus("info", "生成文件中...");
+    document.getElementById("btn-download").disabled = true;
+    try {
+      const res = await fetch("/download", { method: "POST", body: buildFormData() });
+      if (!res.ok) {
+        const d = await res.json();
+        throw new Error(d.error);
+      }
+      const blob = await res.blob();
+      const name = document.getElementById("output-name").value || "fiat_transfer_summary";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name + ".csv";
+      a.click();
+      showStatus("success", "文件已下载！");
+    } catch (e) {
+      showStatus("error", "错误：" + e.message);
+    } finally {
+      document.getElementById("btn-download").disabled = false;
+    }
+  }
+
+  setupZone("zone-profile", "file-profile", "label-profile", "profile");
+  setupZone("zone-account", "file-account", "label-account", "account");
+  setupZone("zone-transfer", "file-transfer", "label-transfer", "transfer");
+</script>
+</body>
+</html>
